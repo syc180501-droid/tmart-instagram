@@ -1,0 +1,128 @@
+"""
+posts/ 폴더에 새로 올라온 게시물을 인스타그램에 자동으로 올리는 스크립트.
+
+게시물 폴더 하나 = 인스타 글 하나
+  posts/2026-12-21-신상품/
+    1.jpg, 2.jpg ...   (JPEG, 8MB 이하, 여러 장이면 순서대로 캐러셀)
+    caption.txt        (인스타 본문 + 해시태그)
+
+이미 올린 폴더는 posted.json 에 기록해서 두 번 올리지 않습니다.
+"""
+import json
+import os
+import sys
+import time
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+POSTS_DIR = ROOT / "posts"
+POSTED_FILE = ROOT / "posted.json"
+
+API_HOST = os.environ.get("IG_API_HOST") or "graph.facebook.com"
+API_VERSION = os.environ.get("IG_API_VERSION") or "v25.0"
+IG_USER_ID = os.environ["IG_USER_ID"]
+TOKEN = os.environ["IG_ACCESS_TOKEN"]
+REPO = os.environ["GITHUB_REPOSITORY"]          # 예: syc180501-droid/tmart-instagram
+SHA = os.environ["GITHUB_SHA"]                  # 방금 올린 커밋 (사진 주소 고정용)
+DRY_RUN = os.environ.get("DRY_RUN") == "1"
+
+
+def api(method, path, params=None):
+    params = dict(params or {})
+    params["access_token"] = TOKEN
+    url = f"https://{API_HOST}/{API_VERSION}/{path}"
+    data = None
+    if method == "GET":
+        url += "?" + urllib.parse.urlencode(params)
+    else:
+        data = urllib.parse.urlencode(params).encode()
+    req = urllib.request.Request(url, data=data, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"인스타 API 오류 ({e.code}): {e.read().decode(errors='ignore')}")
+
+
+def wait_ready(container_id):
+    for _ in range(30):
+        status = api("GET", container_id, {"fields": "status_code"}).get("status_code")
+        if status == "FINISHED":
+            return
+        if status == "ERROR":
+            raise RuntimeError(f"사진 처리 실패: {container_id}")
+        time.sleep(5)
+    raise RuntimeError("사진 처리가 너무 오래 걸립니다")
+
+
+def image_url(path):
+    rel = path.relative_to(ROOT).as_posix()
+    return f"https://raw.githubusercontent.com/{REPO}/{SHA}/{urllib.parse.quote(rel)}"
+
+
+def publish(folder):
+    images = sorted(
+        [p for p in folder.iterdir() if p.suffix.lower() in (".jpg", ".jpeg")],
+        key=lambda p: p.name,
+    )
+    caption_file = folder / "caption.txt"
+    if not images:
+        raise RuntimeError(f"{folder.name}: JPEG 사진이 없습니다")
+    if len(images) > 10:
+        raise RuntimeError(f"{folder.name}: 사진은 최대 10장까지 가능합니다")
+    for img in images:
+        if img.stat().st_size > 8 * 1024 * 1024:
+            raise RuntimeError(f"{img.name}: 8MB를 넘습니다")
+    caption = caption_file.read_text(encoding="utf-8").strip() if caption_file.exists() else ""
+
+    print(f"▶ {folder.name}: 사진 {len(images)}장")
+    if DRY_RUN:
+        for img in images:
+            print("   ", image_url(img))
+        return "dry-run"
+
+    if len(images) == 1:
+        c = api("POST", f"{IG_USER_ID}/media", {"image_url": image_url(images[0]), "caption": caption})
+        container = c["id"]
+    else:
+        children = []
+        for img in images:
+            c = api("POST", f"{IG_USER_ID}/media", {"image_url": image_url(img), "is_carousel_item": "true"})
+            wait_ready(c["id"])
+            children.append(c["id"])
+        c = api("POST", f"{IG_USER_ID}/media", {
+            "media_type": "CAROUSEL", "children": ",".join(children), "caption": caption,
+        })
+        container = c["id"]
+
+    wait_ready(container)
+    result = api("POST", f"{IG_USER_ID}/media_publish", {"creation_id": container})
+    print(f"   ✅ 게시 완료 (media id {result['id']})")
+    return result["id"]
+
+
+def main():
+    posted = json.loads(POSTED_FILE.read_text(encoding="utf-8")) if POSTED_FILE.exists() else {}
+    folders = sorted(p for p in POSTS_DIR.iterdir() if p.is_dir()) if POSTS_DIR.exists() else []
+    new = [f for f in folders if f.name not in posted]
+    if not new:
+        print("새로 올릴 게시물이 없습니다.")
+        return
+    failed = False
+    for folder in new:
+        try:
+            media_id = publish(folder)
+            if not DRY_RUN:
+                posted[folder.name] = {"media_id": media_id, "posted_at": time.strftime("%Y-%m-%d %H:%M")}
+                POSTED_FILE.write_text(json.dumps(posted, ensure_ascii=False, indent=2), encoding="utf-8")
+        except Exception as e:
+            failed = True
+            print(f"   ❌ {e}")
+    if failed:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
