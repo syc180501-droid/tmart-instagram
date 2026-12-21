@@ -21,7 +21,7 @@ POSTS_DIR = ROOT / "posts"
 POSTED_FILE = ROOT / "posted.json"
 
 API_HOST = os.environ.get("IG_API_HOST") or "graph.facebook.com"
-API_VERSION = os.environ.get("IG_API_VERSION") or "v25.0"
+API_VERSION = os.environ.get("IG_API_VERSION") or "v27.0"
 IG_USER_ID = os.environ["IG_USER_ID"]
 TOKEN = os.environ["IG_ACCESS_TOKEN"]
 REPO = os.environ["GITHUB_REPOSITORY"]          # 예: syc180501-droid/tmart-instagram
