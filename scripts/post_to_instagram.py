@@ -104,6 +104,10 @@ def publish(folder):
 
 
 def main():
+    if os.environ.get("CHECK_ONLY") == "1":
+        info = api("GET", IG_USER_ID, {"fields": "username"})
+        print(f"✅ 연결 확인: @{info.get('username')} 계정에 올릴 준비가 됐습니다.")
+        return
     posted = json.loads(POSTED_FILE.read_text(encoding="utf-8")) if POSTED_FILE.exists() else {}
     folders = sorted(p for p in POSTS_DIR.iterdir() if p.is_dir()) if POSTS_DIR.exists() else []
     new = [f for f in folders if f.name not in posted]

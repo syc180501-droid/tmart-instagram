@@ -5,6 +5,11 @@ on:
     branches: [main]
     paths: ["posts/**"]
   workflow_dispatch:   # GitHub 화면에서 수동 실행도 가능
+    inputs:
+      check_only:
+        description: "연결 확인만 하기 (게시 안 함)"
+        type: boolean
+        default: true
 
 permissions:
   contents: write      # 올린 기록(posted.json)을 저장하기 위해
@@ -28,6 +33,7 @@ jobs:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_API_HOST: ${{ vars.IG_API_HOST }}
+          CHECK_ONLY: ${{ github.event.inputs.check_only == 'true' && '1' || '0' }}
         run: python scripts/post_to_instagram.py
 
       - name: 올린 기록 저장
