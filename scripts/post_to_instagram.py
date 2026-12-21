@@ -5,6 +5,7 @@ posts/ 폴더에 새로 올라온 게시물을 인스타그램에 자동으로 �
   posts/2026-12-21-신상품/
     1.jpg, 2.jpg ...   (JPEG, 8MB 이하, 여러 장이면 순서대로 캐러셀)
     caption.txt        (인스타 본문 + 해시태그)
+    post_at.txt        (선택) 예약 시간, 한국 시간 "2026-12-24 09:00" 형식
 
 이미 올린 폴더는 posted.json 에 기록해서 두 번 올리지 않습니다.
 """
@@ -14,7 +15,10 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+KST = timezone(timedelta(hours=9))
 
 ROOT = Path(__file__).resolve().parent.parent
 POSTS_DIR = ROOT / "posts"
@@ -110,7 +114,18 @@ def main():
         return
     posted = json.loads(POSTED_FILE.read_text(encoding="utf-8")) if POSTED_FILE.exists() else {}
     folders = sorted(p for p in POSTS_DIR.iterdir() if p.is_dir()) if POSTS_DIR.exists() else []
-    new = [f for f in folders if f.name not in posted]
+    now = datetime.now(KST)
+    new = []
+    for f in folders:
+        if f.name in posted:
+            continue
+        when_file = f / "post_at.txt"
+        if when_file.exists():
+            when = datetime.strptime(when_file.read_text(encoding="utf-8").strip(), "%Y-%m-%d %H:%M").replace(tzinfo=KST)
+            if when > now:
+                print(f"⏰ {f.name}: {when:%m/%d %H:%M} 예약 대기 중")
+                continue
+        new.append(f)
     if not new:
         print("새로 올릴 게시물이 없습니다.")
         return
