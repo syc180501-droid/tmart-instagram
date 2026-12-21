@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: ["posts/**"]
   schedule:
-    - cron: "50 7 * * *"   # 매일 한국시간 16:50 실행 → 17시 전후 게시
+    - cron: "50 7 * * 1-5"   # 평일(월~금) 한국시간 16:50 실행 → 17시 전후 1개 게시
   workflow_dispatch:   # GitHub 화면에서 수동 실행도 가능
     inputs:
       check_only:

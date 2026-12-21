@@ -5,7 +5,9 @@ posts/ 폴더에 새로 올라온 게시물을 인스타그램에 자동으로 �
   posts/2026-12-21-신상품/
     1.jpg, 2.jpg ...   (JPEG, 8MB 이하, 여러 장이면 순서대로 캐러셀)
     caption.txt        (인스타 본문 + 해시태그)
-    post_at.txt        (선택) 예약 날짜 "2026-12-24" — 그날 오후 5시경 게시
+
+queue/ 폴더(예약 대기열)는 평일 오후 5시에 이름 순서대로 1개씩 게시합니다.
+    post_at.txt        (선택) 특정 날짜 "2026-12-24" — 그날이 될 때까지 대기
 
 이미 올린 폴더는 posted.json 에 기록해서 두 번 올리지 않습니다.
 """
@@ -21,7 +23,8 @@ from pathlib import Path
 KST = timezone(timedelta(hours=9))
 
 ROOT = Path(__file__).resolve().parent.parent
-POSTS_DIR = ROOT / "posts"
+POSTS_DIR = ROOT / "posts"   # 바로 게시
+QUEUE_DIR = ROOT / "queue"   # 평일 오후 5시에 1개씩 게시
 POSTED_FILE = ROOT / "posted.json"
 
 API_HOST = os.environ.get("IG_API_HOST") or "graph.facebook.com"
@@ -113,20 +116,28 @@ def main():
         print(f"✅ 연결 확인: @{info.get('username')} 계정에 올릴 준비가 됐습니다.")
         return
     posted = json.loads(POSTED_FILE.read_text(encoding="utf-8")) if POSTED_FILE.exists() else {}
-    folders = sorted(p for p in POSTS_DIR.iterdir() if p.is_dir()) if POSTS_DIR.exists() else []
     now = datetime.now(KST)
-    new = []
-    for f in folders:
-        if f.name in posted:
-            continue
-        when_file = f / "post_at.txt"
-        if when_file.exists():
-            # 하루 한 번(오후 5시경) 실행 → 예약 '날짜'가 오늘이거나 지났으면 게시
-            when = datetime.strptime(when_file.read_text(encoding="utf-8").strip()[:10], "%Y-%m-%d").date()
-            if when > now.date():
-                print(f"⏰ {f.name}: {when:%m/%d} 예약 대기 중")
-                continue
-        new.append(f)
+    scheduled_run = os.environ.get("GITHUB_EVENT_NAME") == "schedule"
+
+    def pending(base):
+        return [p for p in sorted(base.iterdir()) if p.is_dir() and p.name not in posted] if base.exists() else []
+
+    if scheduled_run:
+        # 평일 오후 5시 실행: 대기열(queue/)에서 순서대로 딱 1개만 게시
+        new = []
+        for f in pending(QUEUE_DIR):
+            when_file = f / "post_at.txt"
+            if when_file.exists():
+                when = datetime.strptime(when_file.read_text(encoding="utf-8").strip()[:10], "%Y-%m-%d").date()
+                if when > now.date():
+                    continue  # 특정 날짜로 지정된 글은 그날까지 대기
+            new = [f]
+            break
+        left = len(pending(QUEUE_DIR)) - len(new)
+        print(f"📋 대기열 남은 게시물: {left}개")
+    else:
+        # 바로 올리기: posts/ 폴더의 새 글 전부
+        new = pending(POSTS_DIR)
     if not new:
         print("새로 올릴 게시물이 없습니다.")
         return
