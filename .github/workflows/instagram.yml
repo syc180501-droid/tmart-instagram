@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: ["posts/**"]
   schedule:
-    - cron: "7 * * * *"   # 1시간마다(매시 7분) 예약 게시물 확인
+    - cron: "50 7 * * *"   # 매일 한국시간 16:50 실행 → 17시 전후 게시
   workflow_dispatch:   # GitHub 화면에서 수동 실행도 가능
     inputs:
       check_only:
