@@ -1,0 +1,5 @@
+{
+  "colors": ["#FFD9DA", "#FDF2DF", "#FFFCD3", "#EAFBD7", "#EEFCFF", "#EFE5FE"],
+  "next_index": 3,
+  "note": "게시물마다 배경색을 순서대로 돌려 씀. next_index = 다음 게시물에 쓸 색 번호(0부터)"
+}
