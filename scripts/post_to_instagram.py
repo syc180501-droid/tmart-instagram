@@ -126,8 +126,8 @@ def main():
     if scheduled_run:
         # 평일 오후 5시 실행: 대기열(queue/)에서 순서대로 딱 1개만 게시
         # (GitHub 타이머가 늦을 수 있어 여러 번 실행 → 오늘 이미 올렸으면 건너뜀)
-        if any(v.get("queue") and v.get("date") == today for v in posted.values()):
-            print("오늘은 이미 대기열 게시물을 올렸습니다.")
+        if any(v.get("date") == today for v in posted.values()):
+            print("오늘은 이미 게시물을 올렸습니다 (하루 1개).")
             return
         new = []
         for f in pending(QUEUE_DIR):
