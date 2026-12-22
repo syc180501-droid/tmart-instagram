@@ -16,13 +16,13 @@ def hex_to_bgr(h):
     return np.array([int(h[4:6], 16), int(h[2:4], 16), int(h[0:2], 16)], float)
 
 
-def recolor(img, new_bgr, tol=12):
+def recolor(img, new_bgr, tol=18):
     h, w = img.shape[:2]
     bg = np.array([img[2, 2], img[2, w-3], img[h-3, 2], img[h-3, w-3]], float).mean(0)
     mask = np.zeros((h + 2, w + 2), np.uint8)
     for x, y in [(0, 0), (w-1, 0), (0, h-1), (w-1, h-1)]:
         cv2.floodFill(img.copy(), mask, (x, y), 0, (tol,)*3, (tol,)*3,
-                      cv2.FLOODFILL_MASK_ONLY | (255 << 8) | 8)
+                      cv2.FLOODFILL_MASK_ONLY | cv2.FLOODFILL_FIXED_RANGE | (255 << 8) | 8)
     m = cv2.GaussianBlur(mask[1:-1, 1:-1].astype(np.float32) / 255, (3, 3), 0)[..., None]
     ratio = (img.astype(float).mean(2, keepdims=True) / max(bg.mean(), 1)).clip(0, 1.2)
     return (img * (1 - m) + (new_bgr * ratio).clip(0, 255) * m).astype(np.uint8), float(m.mean())
