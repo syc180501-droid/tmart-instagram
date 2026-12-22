@@ -5,10 +5,10 @@ on:
     branches: [main]
     paths: ["posts/**"]
   schedule:
-    # 평일(월~금) 한국시간 16:50 / 17:20 / 17:50 — GitHub 타이머 지연 대비 (하루 1개만 게시)
+    # 평일(월~금) 한국시간 16:50 / 17:05 / 17:20 — GitHub 타이머 지연 대비 (하루 1개만 게시, 17:45 알림 전에 끝남)
     - cron: "50 7 * * 1-5"
+    - cron: "5 8 * * 1-5"
     - cron: "20 8 * * 1-5"
-    - cron: "50 8 * * 1-5"
   workflow_dispatch:   # GitHub 화면에서 수동 실행도 가능
     inputs:
       check_only:
