@@ -5,13 +5,20 @@ on:
     branches: [main]
     paths: ["posts/**"]
   schedule:
-    - cron: "50 7 * * 1-5"   # 평일(월~금) 한국시간 16:50 실행 → 17시 전후 1개 게시
+    # 평일(월~금) 한국시간 16:50 / 17:20 / 17:50 — GitHub 타이머 지연 대비 (하루 1개만 게시)
+    - cron: "50 7 * * 1-5"
+    - cron: "20 8 * * 1-5"
+    - cron: "50 8 * * 1-5"
   workflow_dispatch:   # GitHub 화면에서 수동 실행도 가능
     inputs:
       check_only:
         description: "연결 확인만 하기 (게시 안 함)"
         type: boolean
         default: true
+      queue_now:
+        description: "대기열에서 다음 게시물 1개 지금 올리기"
+        type: boolean
+        default: false
 
 permissions:
   contents: write      # 올린 기록(posted.json)을 저장하기 위해
@@ -36,6 +43,7 @@ jobs:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           IG_API_HOST: ${{ vars.IG_API_HOST }}
           CHECK_ONLY: ${{ github.event.inputs.check_only == 'true' && '1' || '0' }}
+          QUEUE_RUN: ${{ github.event.inputs.queue_now == 'true' && '1' || '0' }}
         run: python scripts/post_to_instagram.py
 
       - name: 올린 기록 저장

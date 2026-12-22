@@ -117,13 +117,18 @@ def main():
         return
     posted = json.loads(POSTED_FILE.read_text(encoding="utf-8")) if POSTED_FILE.exists() else {}
     now = datetime.now(KST)
-    scheduled_run = os.environ.get("GITHUB_EVENT_NAME") == "schedule"
+    scheduled_run = os.environ.get("GITHUB_EVENT_NAME") == "schedule" or os.environ.get("QUEUE_RUN") == "1"
+    today = now.strftime("%Y-%m-%d")
 
     def pending(base):
         return [p for p in sorted(base.iterdir()) if p.is_dir() and p.name not in posted] if base.exists() else []
 
     if scheduled_run:
         # 평일 오후 5시 실행: 대기열(queue/)에서 순서대로 딱 1개만 게시
+        # (GitHub 타이머가 늦을 수 있어 여러 번 실행 → 오늘 이미 올렸으면 건너뜀)
+        if any(v.get("queue") and v.get("date") == today for v in posted.values()):
+            print("오늘은 이미 대기열 게시물을 올렸습니다.")
+            return
         new = []
         for f in pending(QUEUE_DIR):
             when_file = f / "post_at.txt"
@@ -146,7 +151,8 @@ def main():
         try:
             media_id = publish(folder)
             if not DRY_RUN:
-                posted[folder.name] = {"media_id": media_id, "posted_at": time.strftime("%Y-%m-%d %H:%M")}
+                posted[folder.name] = {"media_id": media_id, "posted_at": datetime.now(KST).strftime("%Y-%m-%d %H:%M"),
+                                       "date": today, "queue": scheduled_run}
                 POSTED_FILE.write_text(json.dumps(posted, ensure_ascii=False, indent=2), encoding="utf-8")
         except Exception as e:
             failed = True
