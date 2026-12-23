@@ -126,6 +126,10 @@ def main():
     if scheduled_run:
         # 평일 오후 5시 실행: 대기열(queue/)에서 순서대로 딱 1개만 게시
         # (GitHub 타이머가 늦을 수 있어 여러 번 실행 → 오늘 이미 올렸으면 건너뜀)
+        # GitHub 타이머가 몇 시간씩 늦게 돌 때가 있음 → 오후 4시 반~7시 사이에만 게시
+        if not ("16:30" <= now.strftime("%H:%M") <= "19:00") and os.environ.get("QUEUE_RUN") != "1":
+            print(f"지금은 {now:%H:%M} — 게시 시간대(16:30~19:00)가 아니라 건너뜁니다.")
+            return
         if any(v.get("date") == today for v in posted.values()):
             print("오늘은 이미 게시물을 올렸습니다 (하루 1개).")
             return
