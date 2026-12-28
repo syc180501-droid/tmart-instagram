@@ -1,1 +1,1 @@
-2026-12-28 17:08 2026-12-28-회사-단체반팔티-컴자수: 인스타 API 오류 (400): {"error":{"message":"API access blocked.","code":200,"type":"OAuthException","error_subcode":5258005,"fbtrace_id":"AEJqWQ2_fK-4qybzQCuEYnn"}}
+2026-12-28 17:16 2026-12-28-회사-단체반팔티-컴자수: 인스타 API 오류 (400): {"error":{"message":"API access blocked.","code":200,"type":"OAuthException","error_subcode":5258005,"fbtrace_id":"AhvWH_M37lHYoSKAv-bMPhE"}}
