@@ -151,6 +151,7 @@ def main():
         print("새로 올릴 게시물이 없습니다.")
         return
     failed = False
+    errors = []
     for folder in new:
         try:
             media_id = publish(folder)
@@ -161,6 +162,8 @@ def main():
         except Exception as e:
             failed = True
             print(f"   ❌ {e}")
+            errors.append(f"{datetime.now(KST):%Y-%m-%d %H:%M} {folder.name}: {e}")
+    (ROOT / "last_error.txt").write_text("\n".join(errors) if errors else "", encoding="utf-8")
     if failed:
         sys.exit(1)
 
